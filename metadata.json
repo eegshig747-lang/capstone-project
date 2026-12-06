@@ -1,0 +1,6 @@
+{
+  "name": "ZURHEE MED",
+  "description": "AI-Powered Cardiovascular Risk Assessment and Early Prevention Assistant (Зүрхээ мэд)",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,152 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.shareAssessmentWithAi is bool &&
+             data.preferredLanguage in ['mn', 'en'];
+    }
+
+    function isValidAssessment(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.ageYears is int && data.ageYears >= 18 && data.ageYears <= 110 &&
+             data.genderCode is int && data.genderCode in [1, 2] &&
+             data.heightCm is int && data.heightCm >= 100 && data.heightCm <= 230 &&
+             data.weightKg is number && data.weightKg >= 30.0 && data.weightKg <= 250.0 &&
+             data.systolicBp is int && data.systolicBp >= 70 && data.systolicBp <= 260 &&
+             data.diastolicBp is int && data.diastolicBp >= 40 && data.diastolicBp <= 160 &&
+             data.cholesterolLevel is int && data.cholesterolLevel in [1, 2, 3] &&
+             data.glucoseLevel is int && data.glucoseLevel in [1, 2, 3] &&
+             data.smoking is int && data.smoking in [0, 1] &&
+             data.alcohol is int && data.alcohol in [0, 1] &&
+             data.active is int && data.active in [0, 1] &&
+             data.bmi is number && data.bmi >= 10.0 && data.bmi <= 80.0 &&
+             data.predictedClass is int && data.predictedClass in [0, 1] &&
+             data.probability is number && data.probability >= 0.0 && data.probability <= 1.0 &&
+             data.riskCategory in ['LOW', 'MODERATE', 'HIGH'] &&
+             data.modelName is string && data.modelName.size() >= 1 && data.modelName.size() <= 120;
+    }
+
+    function isValidChatMessage(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.role in ['user', 'assistant'] &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 6000 &&
+             data.usedAssessmentContext is bool &&
+             data.sourceIds is list && data.sourceIds.size() <= 8 &&
+             (data.sourceIds.size() == 0 || (data.sourceIds[0] is string && data.sourceIds[0].size() <= 80));
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'shareAssessmentWithAi',
+                         'preferredLanguage', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'shareAssessmentWithAi',
+                         'preferredLanguage', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'shareAssessmentWithAi',
+                         'preferredLanguage', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /assessments/{assessmentId} {
+        allow get: if isOwner(userId) && isValidId(assessmentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(assessmentId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'ageYears', 'genderCode', 'heightCm', 'weightKg',
+                           'systolicBp', 'diastolicBp', 'cholesterolLevel', 'glucoseLevel',
+                           'smoking', 'alcohol', 'active', 'bmi', 'predictedClass',
+                           'probability', 'riskCategory', 'modelName', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'ageYears', 'genderCode', 'heightCm', 'weightKg',
+                           'systolicBp', 'diastolicBp', 'cholesterolLevel', 'glucoseLevel',
+                           'smoking', 'alcohol', 'active', 'bmi', 'predictedClass',
+                           'probability', 'riskCategory', 'modelName', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp &&
+                         incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         isValidAssessment(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(assessmentId);
+      }
+
+      match /chat_messages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'role', 'content', 'usedAssessmentContext',
+                           'sourceIds', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'role', 'content', 'usedAssessmentContext',
+                           'sourceIds', 'createdAt'
+                         ]) &&
+                         incoming().createdAt is timestamp &&
+                         incoming().createdAt <= request.time &&
+                         isValidChatMessage(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+    }
+  }
+}

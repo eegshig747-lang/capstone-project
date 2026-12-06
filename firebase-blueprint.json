@@ -1,0 +1,212 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and AI privacy consent preferences for ZURHEE MED",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name"
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional user email address"
+        },
+        "shareAssessmentWithAi": {
+          "type": "boolean",
+          "description": "Whether the user consents to sharing latest assessment context with AI assistant"
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["mn", "en"],
+          "description": "Preferred UI language code"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was updated (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "shareAssessmentWithAi",
+        "preferredLanguage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CardioAssessment": {
+      "title": "CardioAssessment",
+      "description": "Cardiovascular health assessment inputs aligned with Kaggle Cardio dataset and ML prediction result",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner"
+        },
+        "ageYears": {
+          "type": "integer",
+          "description": "Age in years (18-110)"
+        },
+        "genderCode": {
+          "type": "integer",
+          "description": "Kaggle dataset gender code (1 = Female, 2 = Male)"
+        },
+        "heightCm": {
+          "type": "integer",
+          "description": "Height in centimeters (100-230)"
+        },
+        "weightKg": {
+          "type": "number",
+          "description": "Weight in kilograms (30.0-250.0)"
+        },
+        "systolicBp": {
+          "type": "integer",
+          "description": "Systolic blood pressure mmHg (70-260)"
+        },
+        "diastolicBp": {
+          "type": "integer",
+          "description": "Diastolic blood pressure mmHg (40-160)"
+        },
+        "cholesterolLevel": {
+          "type": "integer",
+          "description": "Dataset category: 1 normal, 2 above normal, 3 well above normal"
+        },
+        "glucoseLevel": {
+          "type": "integer",
+          "description": "Dataset category: 1 normal, 2 above normal, 3 well above normal"
+        },
+        "smoking": {
+          "type": "integer",
+          "description": "Binary smoking indicator (0 or 1)"
+        },
+        "alcohol": {
+          "type": "integer",
+          "description": "Binary alcohol intake indicator (0 or 1)"
+        },
+        "active": {
+          "type": "integer",
+          "description": "Binary physical activity indicator (0 or 1)"
+        },
+        "bmi": {
+          "type": "number",
+          "description": "Calculated Body Mass Index"
+        },
+        "predictedClass": {
+          "type": "integer",
+          "description": "Binary ML classification cardio (0 or 1)"
+        },
+        "probability": {
+          "type": "number",
+          "description": "Model output probability (0.0 to 1.0)"
+        },
+        "riskCategory": {
+          "type": "string",
+          "enum": ["LOW", "MODERATE", "HIGH"],
+          "description": "Validated risk tier label for UI indicator"
+        },
+        "modelName": {
+          "type": "string",
+          "description": "ML model identifier"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of assessment creation (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of assessment update (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": [
+        "userId",
+        "ageYears",
+        "genderCode",
+        "heightCm",
+        "weightKg",
+        "systolicBp",
+        "diastolicBp",
+        "cholesterolLevel",
+        "glucoseLevel",
+        "smoking",
+        "alcohol",
+        "active",
+        "bmi",
+        "predictedClass",
+        "probability",
+        "riskCategory",
+        "modelName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "AI Health Assistant conversation message with grounded source IDs",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"],
+          "description": "Message sender role"
+        },
+        "content": {
+          "type": "string",
+          "description": "Message text content"
+        },
+        "usedAssessmentContext": {
+          "type": "boolean",
+          "description": "Whether latest assessment context was included"
+        },
+        "sourceIds": {
+          "type": "array",
+          "description": "List of referenced RAG knowledge base document IDs"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of message creation (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": [
+        "userId",
+        "role",
+        "content",
+        "usedAssessmentContext",
+        "sourceIds",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and privacy consent settings isolated by userId"
+    },
+    "/users/{userId}/assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/CardioAssessment" },
+      "description": "User cardiovascular assessment records and ML prediction history"
+    },
+    "/users/{userId}/chat_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "User conversation history with Zurhee Med AI assistant"
+    }
+  }
+}
